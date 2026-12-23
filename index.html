@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>邻里优选 · 本地线上超市</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container">
+      <a class="brand" href="index.html"><span class="logo">🛒</span>邻里优选</a>
+      <nav class="nav">
+        <a href="index.html" class="active">首页</a>
+        <a href="category.html">全部商品</a>
+        <a href="cart.html">购物车<span class="cart-badge">0</span></a>
+        <a href="stats.html">数据统计</a>
+        <a href="about.html">关于我们</a>
+        <a href="contact.html">联系留言</a>
+        <a href="login.html">登录</a>
+        <a href="register.html">注册</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="searchbar">
+    <div class="container">
+      <form class="searchbox" id="searchForm">
+        <input type="text" id="searchInput" placeholder="搜索生鲜、食品、日用百货…">
+        <button class="btn" type="submit">搜索</button>
+      </form>
+    </div>
+  </div>
+
+  <main class="container">
+    <section class="hero">
+      <h1>邻里优选 · 家门口的本地线上超市</h1>
+      <p>面向社区居民，提供新鲜果蔬、肉禽蛋品、乳品烘焙、休闲零食、粮油调味与日用百货，线上下单、就近配送，方便日常采买。本网站为课程实践虚拟项目，不进行真实交易与运营。</p>
+      <div class="tags">
+        <span>🚚 社区就近配送</span>
+        <span>🥬 当日新鲜到店</span>
+        <span>💰 邻里优惠价格</span>
+        <span>📦 满额免配送费</span>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>商品分类</h2><a href="category.html">查看全部 →</a></div>
+      <div class="cat-grid" id="catGrid"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>推荐商品</h2><a href="category.html">更多商品 →</a></div>
+      <div class="goods-grid" id="goodsGrid"></div>
+    </section>
+
+    <section class="section">
+      <div class="notice">📊 本站访客数、浏览量与商品点击率均为本地模拟统计，不连接数据库与真实统计服务；可在「数据统计」页查看模拟结果。</div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div>邻里优选 · 本地线上超市（综合创新实践虚拟项目）</div>
+      <div><a href="about.html">关于我们</a> · <a href="contact.html">联系留言</a> · <a href="stats.html">数据统计</a></div>
+      <div>教学实践用，不构成真实商业经营</div>
+    </div>
+  </footer>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/site.js"></script>
+  <script>
+    const catEmoji = { "新鲜果蔬":"🥬", "肉禽蛋品":"🥩", "乳品烘焙":"🥛", "休闲零食":"🍪", "粮油调味":"🌾", "日用百货":"🧻" };
+    document.getElementById("catGrid").innerHTML = PRODUCTS.reduce((acc, p) => {
+      if (!acc.includes(p.cat)) acc.push(p.cat);
+      return acc;
+    }, []).map(c => `<a class="cat-card" href="category.html?cat=${encodeURIComponent(c)}"><div class="emoji">${catEmoji[c]||"🛍️"}</div><div class="name">${c}</div></a>`).join("");
+
+    LX.renderGoods(document.getElementById("goodsGrid"), PRODUCTS.slice(0, 8));
+    LX.bindSearch(document.getElementById("searchForm"), document.getElementById("searchInput"));
+  </script>
+</body>
+</html>

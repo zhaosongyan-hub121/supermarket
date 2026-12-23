@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>购物车 · 邻里优选</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container">
+      <a class="brand" href="index.html"><span class="logo">🛒</span>邻里优选</a>
+      <nav class="nav">
+        <a href="index.html">首页</a>
+        <a href="category.html">全部商品</a>
+        <a href="cart.html" class="active">购物车<span class="cart-badge">0</span></a>
+        <a href="stats.html">数据统计</a>
+        <a href="about.html">关于我们</a>
+        <a href="contact.html">联系留言</a>
+        <a href="login.html">登录</a>
+        <a href="register.html">注册</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container" style="padding:22px 18px;">
+    <section class="section">
+      <div class="section-head"><h2>我的购物车（模拟）</h2></div>
+      <div class="cart-list" id="cartList"></div>
+      <div id="orderBox"></div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div>邻里优选 · 本地线上超市（综合创新实践虚拟项目）</div>
+      <div><a href="category.html">继续选购</a></div>
+    </div>
+  </footer>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/site.js"></script>
+  <script>
+    function renderCart() {
+      const cart = LX.getCart();
+      const box = document.getElementById("cartList");
+      const orderBox = document.getElementById("orderBox");
+      const ids = Object.keys(cart).map(Number);
+
+      if (!ids.length) {
+        box.innerHTML = `<div class="empty"><div class="emoji">🛒</div><p>购物车还是空的</p><p style="margin-top:12px"><a class="btn" href="category.html">去逛逛</a></p></div>`;
+        orderBox.innerHTML = "";
+        return;
+      }
+
+      let total = 0;
+      box.innerHTML = ids.map(id => {
+        const p = LX.byId(id);
+        if (!p) return "";
+        const qty = cart[id];
+        const sub = p.price * qty;
+        total += sub;
+        return `
+        <div class="cart-item">
+          <div class="thumb">${p.emoji}</div>
+          <div>
+            <div class="goods-name">${p.name}</div>
+            <div class="goods-desc">¥${LX.fmt(p.price)} / 件</div>
+          </div>
+          <div class="qty">
+            <button onclick="changeQty(${id},${qty-1})">−</button>
+            <span>${qty}</span>
+            <button onclick="changeQty(${id},${qty+1})">＋</button>
+          </div>
+          <div class="goods-price"><span class="now">¥${LX.fmt(sub)}</span></div>
+          <div><button class="btn sm ghost" onclick="changeQty(${id},0)">删除</button></div>
+        </div>`;
+      }).join("");
+
+      orderBox.innerHTML = `
+        <div class="cart-total">
+          <span>合计（模拟）：<span class="sum">¥${LX.fmt(total)}</span></span>
+          <button class="btn orange" onclick="submitOrder()">提交模拟订单</button>
+        </div>
+        <div class="form-tip">提交订单为流程演示，不连接真实支付与订单数据库，不产生实际交易。</div>`;
+    }
+
+    function changeQty(id, qty) {
+      LX.setQty(id, qty);
+      renderCart();
+    }
+
+    function submitOrder() {
+      LX.btnClick("submit_order");
+      document.getElementById("orderBox").innerHTML =
+        `<div class="notice" style="margin-top:16px">✅ 模拟订单已生成（订单号 LX20261223001）：本实践项目不接入真实支付与订单系统，订单数据仅用于页面流程演示。</div>`;
+    }
+
+    renderCart();
+  </script>
+</body>
+</html>
