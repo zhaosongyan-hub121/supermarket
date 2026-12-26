@@ -756,6 +756,7 @@
       <h1>📋 “邻里优选”功能一览</h1>
       <p>本页供指导老师快速了解网站已实现的功能与技术方案。项目为虚拟本地线上超市：无真实运营、无真实支付、不部署数据库，使用免费静态托管与免费二级域名，访客与点击率等数据采用前端模拟 + 可接入真实站长工具的方式实现。</p>
       <div class="badges"><span>HTML5 + CSS3 + 原生 JS</span><span>localStorage 模拟数据库</span><span>GitHub Pages 免费托管</span><span>LX-Tracker 站长统计</span><span>响应式 / 多页面跳转</span></div>
+      <a class="btn" href="features-overview.pdf" target="_blank" download="邻里优选-功能一览.pdf" style="background:#fff;color:var(--green-d);margin-top:16px;font-weight:700">⬇ 下载功能一览 PDF（供老师查阅）</a>
     </section>
 
     <div class="flow">

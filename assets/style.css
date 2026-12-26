@@ -399,3 +399,17 @@ table.data-table{width:100%;border-collapse:collapse;font-size:13.5px}
   .footer-grid{grid-template-columns:1fr}
   .seckill{flex-direction:column;align-items:flex-start}
 }
+
+/* ===== 打印 / 导出 PDF（功能一览等评审材料） ===== */
+@media print {
+  .promo-bar, header.header, .footer { display: none !important; }
+  body { background: #fff !important; }
+  .container { max-width: 100% !important; padding: 0 8px !important; }
+  main { padding-top: 0 !important; }
+  .feat-hero, .panel, .feat-card, .stat-card, .order-item, .addr-card, .order-goods {
+    box-shadow: none !important; break-inside: avoid; page-break-inside: avoid;
+  }
+  .feat-hero { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  a { color: inherit; text-decoration: none; }
+}
