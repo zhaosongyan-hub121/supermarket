@@ -50,27 +50,4 @@ window.COUPONS = [
   { id:"c99", name:"满99减18",    amount:18, threshold:99, desc:"囤货更划算" }
 ];
 
-/* 模拟站长统计：IP 归属地库（演示用，非真实 IP 查询） */
-window.IP_REGIONS = [
-  { city:"辽宁·沈阳", isp:"中国联通", ip:"113.226.*.*", weight:34 },
-  { city:"辽宁·大连", isp:"中国电信", ip:"218.25.*.*",  weight:12 },
-  { city:"北京",     isp:"中国联通", ip:"123.125.*.*", weight:11 },
-  { city:"上海",     isp:"中国电信", ip:"101.86.*.*",  weight:9 },
-  { city:"广东·广州", isp:"中国移动", ip:"183.2.***.*", weight:8 },
-  { city:"广东·深圳", isp:"中国电信", ip:"14.215.*.*", weight:7 },
-  { city:"浙江·杭州", isp:"阿里巴巴", ip:"112.17.*.*",  weight:6 },
-  { city:"四川·成都", isp:"中国电信", ip:"182.150.*.*", weight:5 },
-  { city:"湖北·武汉", isp:"中国移动", ip:"111.17.*.*",  weight:4 },
-  { city:"陕西·西安", isp:"中国联通", ip:"117.32.*.*",  weight:4 }
-];
-
-/* 模拟来源渠道（与推广方案对应） */
-window.SOURCES = [
-  { name:"微信社群", share:0.34 },
-  { name:"线下地推", share:0.24 },
-  { name:"搜索引擎", share:0.18 },
-  { name:"朋友圈分享", share:0.14 },
-  { name:"直接访问", share:0.10 }
-];
-
 window.HOT_KEYWORDS = ["苹果","牛奶","鸡蛋","大米","抽纸","坚果","薯片","洗衣液"];

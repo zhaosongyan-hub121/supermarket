@@ -94,7 +94,6 @@
           <a href="category.html" data-nav="category">全部商品</a>
           ${cats.map(c => `<a href="category.html?cat=${encodeURIComponent(c)}">${c}</a>`).join("")}
           <a href="stats.html" data-nav="stats" style="margin-left:auto">📊 站长统计</a>
-          <a href="features.html" data-nav="features">📋 功能一览</a>
         </div>
       </nav>
     </header>`;
@@ -106,7 +105,7 @@
           <p>面向社区 3 公里生活圈的生鲜日用线上超市虚拟实践项目，提供新鲜果蔬、肉禽蛋品、乳品烘焙、休闲零食、粮油调味、日用百货等一站式选购与配送到家模拟服务。</p>
           <p style="margin-top:10px">⚠️ 本站为课程综合创新实践虚拟项目，无真实运营、无真实支付、不部署数据库，所有数据均为前端模拟。</p></div>
         <div><h4>购物指南</h4><a href="category.html">全部商品</a><a href="cart.html">购物车</a><a href="checkout.html">结算下单</a><a href="orders.html">我的订单</a></div>
-        <div><h4>服务支持</h4><a href="about.html">关于我们</a><a href="contact.html">联系我们</a><a href="features.html">功能一览</a><a href="stats.html">站长统计</a></div>
+        <div><h4>服务支持</h4><a href="about.html">关于我们</a><a href="contact.html">联系我们</a><a href="stats.html">站长统计</a></div>
         <div><h4>联系客服（模拟）</h4><p>客服热线：400-000-0000<br>服务时间：08:00–21:00<br>配送范围：本社区及周边 3 公里<br>邮箱：service@linli-demo.test</p></div>
       </div>
       <div class="copy">© 2026 邻里优选 Linli Fresh Mart · 综合创新实践虚拟项目 · 仅用于教学演示</div>
@@ -605,9 +604,9 @@
       <h2>建设目标</h2>
       <ul><li>验证社区生鲜电商“小而美、快送达、强信任”的商业模式；</li><li>完成网站策划、页面建设、推广模拟与数据分析的全流程实践；</li><li>以纯静态、零数据库、零真实交易的方式低成本演示完整系统。</li></ul>
       <h2>技术方案</h2>
-      <p>采用 HTML5 + CSS3 + 原生 JavaScript 构建，使用 localStorage 模拟数据库，使用 GitHub Pages 托管并绑定免费二级域名，使用 LX-Tracker 前端模块模拟访客与点击统计（可对接百度统计 / 51LA）。</p>
+      <p>采用 HTML5 + CSS3 + 原生 JavaScript 构建，使用 localStorage 模拟数据库，使用 GitHub Pages 托管并绑定免费二级域名；站长统计由自研 LX-Tracker 模块真实采集本机访问行为，并通过免费 IP 接口实时查询当前访客归属地，也可对接百度统计 / 51LA 获取全网数据。</p>
       <h2>虚拟声明</h2>
-      <p>本网站为课程综合创新实践的虚拟项目，商品、价格、订单、用户、IP 与统计数据均为演示用途，不代表真实经营，不发生真实支付与配送。</p>
+      <p>本网站为课程综合创新实践的虚拟项目，商品、价格、订单、用户与交易数据均为演示用途，不代表真实经营，不发生真实支付与配送；站长统计页展示的访问行为与 IP 归属地为真实采集 / 实时查询结果。</p>
     </section>`;
   }
   function pageContact() {
@@ -658,85 +657,111 @@
       ${week.map((d, i) => `<text x="${pts[i][0]}" y="${h - 6}" font-size="9" fill="#8a94a6" text-anchor="middle">${d.day}</text>`).join("")}
     </svg>`;
   }
+  function emptyPanel(text, sub) {
+    return `<div class="empty" style="padding:32px 16px"><div class="e">📭</div><p style="margin-bottom:6px">${text}</p>${sub ? `<p class="muted" style="font-size:12px;line-height:1.7">${sub}</p>` : ""}</div>`;
+  }
   function pageStats() {
     const d = LXTracker.getDashboard();
-    const maxRegion = Math.max(...d.regions.map(r => r.pct));
-    const maxHeat = Math.max(...d.heat.map(h => h.value));
-    const maxProd = Math.max(...d.hotProducts.map(p => p.clicks));
+    const hasWeek = d.week.some(x => x.pv > 0 || x.uv > 0 || x.clicks > 0);
+    const maxRegion = Math.max(...d.regions.map(r => r.value), 0);
+    const maxHeat = Math.max(...d.heat.map(h => h.value), 0);
+    const maxProd = Math.max(...d.hotProducts.map(p => p.clicks), 0);
     const donutColors = ["#16a34a", "#4ade80", "#ff8a3d", "#3b82f6", "#a78bfa", "#f472b6"];
     let acc = 0;
     const donut = d.sources.map((s, i) => { const seg = `${donutColors[i % donutColors.length]} ${acc}% ${acc + s.pct}%`; acc += s.pct; return seg; }).join(",");
+    const ipOk = d.ipInfo.status === "ok";
+    const ipFail = d.ipInfo.status === "fail";
     return `
     <div class="dash-head">
-      <div><h1>📊 站长数据分析中心</h1><p>访客 IP 归属地 · 来源渠道 · 点击行为 · 停留时长 · 实时访问（模拟演示）</p></div>
-      <span class="tool-tag">🧩 统计工具：LX-Tracker 前端模拟模块</span>
+      <div><h1>📊 站长数据分析中心</h1><p>真实访问行为 · 当前访客 IP 归属地 · 来源渠道 · 点击热区 · 停留时长（本机采集）</p></div>
+      <span class="tool-tag">🧩 统计工具：LX-Tracker 真实采集模块</span>
     </div>
     <div class="mock-note">
-      <b>数据口径说明：</b>本项目为纯静态网站、无后端，浏览器无法直接获取访客真实 IP，故 <b>IP / 归属地 / 运营商 / 来源渠道 / 历史日志为本地模拟数据</b>；
-      而 <b>PV、UV、商品点击、按钮点击、停留时长、设备类型、实时访问</b>会在你本机访问时真实记录并累加（localStorage）。
-      正式上线可接入国内免费站长工具 <b>百度统计（tongji.baidu.com）</b> 或 <b>51LA（51.la）</b>，在 <code>assets/tracker.js</code> 的 <code>LX_TRACKER_CONFIG</code> 填入站点 ID 即可自动加载，真实 IP、地域、热力图以官方后台为准。
+      <b>数据口径说明：</b>本页<b>不包含任何模拟数据</b>。PV / UV / 商品与按钮点击 / 曝光 / 停留时长 / 设备 / 来源 / 页面浏览 / 访问日志，均由 LX-Tracker 在访客真实访问时记录于本机浏览器（localStorage）；
+      当前访客的公网 IP、归属地与运营商由免费接口 <b>ipip.net / ipwho.is / ip.sb</b>（国内优先，含太平洋网络兜底）由浏览器实时查询，仅查询当前访客，不经过本网站服务器、不入库。
+      纯静态网站无法获取<b>其他访客</b>的 IP、跨访客地域分布、全网来源占比、历史趋势与点击热力图，相关模块在没有真实样本时显示空状态；如需完整全网站长分析，可接入国内免费工具 <b>百度统计（tongji.baidu.com）</b> 或 <b>51LA（51.la）</b>，在 <code>assets/tracker.js</code> 的 <code>LX_TRACKER_CONFIG</code> 填入站点 ID 即自动加载。
     </div>
 
     <div class="stat-grid">
-      <div class="stat-card"><div class="ico" style="background:#eafaf0">👁️</div><div class="num">${d.pv.toLocaleString()}</div><div class="lab">浏览量 PV</div><div class="trend">本机新增 +${d.real.localPv}</div></div>
-      <div class="stat-card"><div class="ico" style="background:#eef4ff">👤</div><div class="num">${d.uv.toLocaleString()}</div><div class="lab">独立访客 UV</div><div class="trend">本机访客 +${d.real.localUv}</div></div>
-      <div class="stat-card"><div class="ico" style="background:#fff3e8">🌐</div><div class="num">${d.ipCount.toLocaleString()}</div><div class="lab">独立 IP（模拟）</div><div class="trend">覆盖 ${d.regions.length} 个地区</div></div>
-      <div class="stat-card"><div class="ico" style="background:#fef2f2">🖱️</div><div class="num">${d.clicks.toLocaleString()}</div><div class="lab">商品点击（模拟+本机）</div><div class="trend">点击率 CTR ${d.ctr}% · 本机 +${d.real.localClicks}</div></div>
-      <div class="stat-card"><div class="ico" style="background:#f5f3ff">⏱️</div><div class="num">${d.avgStay}s</div><div class="lab">平均停留时长</div><div class="trend">${d.real.localStay ? "本机真实均值" : "模拟均值·浏览后更新"} · ${d.device.device}</div></div>
+      <div class="stat-card"><div class="ico" style="background:#eafaf0">👁️</div><div class="num">${d.pv.toLocaleString()}</div><div class="lab">浏览量 PV（本机）</div><div class="trend">累计页面浏览次数</div></div>
+      <div class="stat-card"><div class="ico" style="background:#eef4ff">👤</div><div class="num">${d.uv.toLocaleString()}</div><div class="lab">独立访客 UV（本机）</div><div class="trend">同一浏览器计 1 人</div></div>
+      <div class="stat-card"><div class="ico" style="background:#fff3e8">🌐</div><div class="num">${d.ipCount.toLocaleString()}</div><div class="lab">独立公网 IP</div><div class="trend">${ipOk ? "当前 IP 已真实定位" : ipFail ? "IP 接口当前不可用" : "正在查询当前 IP…"}</div></div>
+      <div class="stat-card"><div class="ico" style="background:#fef2f2">🖱️</div><div class="num">${d.clicks.toLocaleString()}</div><div class="lab">商品点击（真实）</div><div class="trend">点击率 CTR ${d.ctr}% · 曝光 ${d.impressions}</div></div>
+      <div class="stat-card"><div class="ico" style="background:#f5f3ff">⏱️</div><div class="num">${d.avgStay}s</div><div class="lab">平均停留时长</div><div class="trend">按 PV 平均 · ${d.device.device} / ${d.device.browser}</div></div>
     </div>
 
     <div class="dash-grid">
-      <div class="panel"><h3>近 7 日访问趋势 <span class="sub">PV 折线（模拟基线 + 本机增量）</span></h3>${lineChart(d.week)}
+      <div class="panel"><h3>近 7 日访问趋势 <span class="sub">本机真实每日记录</span></h3>
+        ${hasWeek ? `${lineChart(d.week)}
         <table class="data-table" style="margin-top:10px"><thead><tr><th>日期</th><th>UV</th><th>PV</th><th>点击</th></tr></thead>
-        <tbody>${d.week.map(x => `<tr><td>${x.day}</td><td>${x.uv}</td><td>${x.pv}</td><td>${x.clicks}</td></tr>`).join("")}</tbody></table>
+        <tbody>${d.week.map(x => `<tr><td>${x.day}</td><td>${x.uv}</td><td>${x.pv}</td><td>${x.clicks}</td></tr>`).join("")}</tbody></table>`
+        : emptyPanel("暂无访问趋势数据", "在本站浏览若干页面后，系统将按日真实统计 PV / UV / 点击并生成趋势曲线。")}
       </div>
-      <div class="panel"><h3>来源渠道占比 <span class="sub">模拟推广渠道</span></h3>
-        <div class="donut-wrap">
+      <div class="panel"><h3>来源渠道占比 <span class="sub">真实来源（referrer / UTM）</span></h3>
+        ${d.sources.length ? `<div class="donut-wrap">
           <div style="width:150px;height:150px;border-radius:50%;background:conic-gradient(${donut});position:relative;flex:none">
-            <div style="position:absolute;inset:26px;background:#fff;border-radius:50%;display:grid;place-items:center;text-align:center"><div><b style="font-size:20px">${d.uv}</b><div class="muted" style="font-size:11px">UV</div></div></div>
+            <div style="position:absolute;inset:26px;background:#fff;border-radius:50%;display:grid;place-items:center;text-align:center"><div><b style="font-size:20px">${d.sampleSize}</b><div class="muted" style="font-size:11px">访问日志</div></div></div>
           </div>
-          <div class="legend">${d.sources.map((s, i) => `<div class="li"><span class="dot" style="background:${donutColors[i % donutColors.length]}"></span>${s.name}<b>${s.pct}%</b></div>`).join("")}</div>
-        </div>
+          <div class="legend">${d.sources.map((s, i) => `<div class="li"><span class="dot" style="background:${donutColors[i % donutColors.length]}"></span>${esc(s.name)}<b>${s.pct}%（${s.value}次）</b></div>`).join("")}</div>
+        </div>`
+        : emptyPanel("暂无来源数据", "从搜索引擎 / 社交网站跳入，或访问带 <code>?utm_source=渠道名</code> 的推广链接后，这里会显示真实渠道占比。")}
       </div>
     </div>
 
     <div class="dash-grid">
-      <div class="panel"><h3>访客地域分布 TOP <span class="sub">IP 归属地（模拟）</span></h3>
-        ${d.regions.map(r => `<div class="bar-row"><div class="bl"><span>${r.city}</span><span>${r.pct}%</span></div><div class="bar"><i style="width:${(r.pct / maxRegion * 100).toFixed(1)}%"></i></div></div>`).join("")}
+      <div class="panel"><h3>访客地域分布 <span class="sub">基于本机真实访问日志</span></h3>
+        ${d.regions.length ? d.regions.map(r => `<div class="bar-row"><div class="bl"><span>${esc(r.name)}</span><span>${r.pct}% · ${r.value}次</span></div><div class="bar"><i style="width:${(r.value / maxRegion * 100).toFixed(1)}%"></i></div></div>`).join("")
+          : emptyPanel("暂无地域数据", "当前访客 IP 归属地查询成功后在此显示；若需统计所有访客的地域分布，请接入百度统计 / 51LA。")}
       </div>
-      <div class="panel"><h3>设备与浏览器 <span class="sub">本机为真实识别</span></h3>
-        ${d.devices.map(x => `<div class="bar-row"><div class="bl"><span>${x.name}</span><span>${x.pct}%</span></div><div class="bar blue"><i style="width:${x.pct}%"></i></div></div>`).join("")}
+      <div class="panel"><h3>设备与浏览器 <span class="sub">真实读取 UA</span></h3>
+        <button class="btn sm ghost" id="ipRetry" style="margin-bottom:12px">🔄 重新查询当前 IP 归属地</button>
+        ${d.devices.length ? d.devices.map(x => `<div class="bar-row"><div class="bl"><span>${esc(x.name)}</span><span>${x.pct}% · ${x.value}次</span></div><div class="bar blue"><i style="width:${x.pct}%"></i></div></div>`).join("")
+          : `<div class="bar-row"><div class="bl"><span>${d.device.device}</span><span>100%</span></div><div class="bar blue"><i style="width:100%"></i></div></div>`}
         <div class="sum-line" style="margin-top:14px"><span>当前设备</span><b>${d.device.device} · ${d.device.os} · ${d.device.browser}</b></div>
-        <div class="sum-line"><span>当前访客 IP（模拟）</span><b class="ip" style="font-family:monospace">${d.visitor.ip}</b></div>
-        <div class="sum-line"><span>归属地 / 运营商</span><b>${d.visitor.region} · ${d.visitor.isp}</b></div>
-        <div class="sum-line"><span>首次来源</span><b>${d.visitor.source}</b></div>
+        <div class="sum-line"><span>当前公网 IP</span><b class="ip" style="font-family:monospace">${ipOk ? esc(d.visitor.ip) : ipFail ? "未获取" : "查询中…"}</b></div>
+        <div class="sum-line"><span>归属地 / 运营商</span><b>${ipOk ? esc(d.visitor.region) + " · " + esc(d.visitor.isp || "未知运营商") : esc(d.visitor.region)}</b></div>
+        <div class="sum-line"><span>首次来源</span><b>${esc(d.visitor.source)}</b></div>
+        <p class="muted" style="font-size:11px;margin-top:8px">IP 与归属地由 ${ipOk ? esc(d.ipInfo.provider) + " 实时查询" : "公共免费接口实时查询（失败时不显示任何虚构地址）"}，仅作用于当前访客。</p>
       </div>
     </div>
 
     <div class="dash-grid">
-      <div class="panel"><h3>热门商品点击 TOP6 <span class="sub">模拟基线 + 本机真实点击</span></h3>
-        ${d.hotProducts.map((p, i) => `<div class="bar-row" style="display:flex;align-items:center;gap:12px">
+      <div class="panel"><h3>热门商品点击 TOP6 <span class="sub">本机真实点击</span></h3>
+        ${d.hotProducts.length ? d.hotProducts.map((p, i) => `<div class="bar-row" style="display:flex;align-items:center;gap:12px">
           <span style="width:20px;font-weight:800;color:${i < 3 ? "var(--orange)" : "var(--muted)"}">${i + 1}</span>
           <img src="${p.img}" style="width:38px;height:38px;border-radius:8px;object-fit:cover" alt="">
           <div style="flex:1"><div class="bl" style="margin-bottom:5px"><span>${esc(p.name)}</span><span>${p.clicks} 次</span></div><div class="bar orange"><i style="width:${(p.clicks / maxProd * 100).toFixed(1)}%"></i></div></div>
-        </div>`).join("")}
+        </div>`).join("")
+          : emptyPanel("暂无商品点击", "进入商品详情或在列表点击商品后，这里会按真实点击次数排行。")}
       </div>
-      <div class="panel"><h3>点击热区分析 <span class="sub">页面元素点击次数</span></h3>
-        ${d.heat.map(h => `<div class="bar-row"><div class="bl"><span>${h.name}</span><span>${h.value}</span></div><div class="bar"><i style="width:${(h.value / maxHeat * 100).toFixed(1)}%"></i></div></div>`).join("")}
+      <div class="panel"><h3>点击热区分析 <span class="sub">页面元素真实点击次数</span></h3>
+        ${d.heat.length ? d.heat.map(h => `<div class="bar-row"><div class="bl"><span>${esc(h.name)}</span><span>${h.value} 次</span></div><div class="bar"><i style="width:${(h.value / maxHeat * 100).toFixed(1)}%"></i></div></div>`).join("")
+          : emptyPanel("暂无热区数据", "点击“加入购物车 / 提交订单”等按钮后，这里会统计各元素的真实点击次数。")}
       </div>
     </div>
 
     <div class="dash-grid">
-      <div class="panel"><h3>页面浏览排行（模拟基线 + 本机）</h3>
-        ${d.pages.length ? `<table class="data-table"><thead><tr><th>页面</th><th>浏览次数 PV</th></tr></thead><tbody>${d.pages.map(p => `<tr><td>${p.page}</td><td>${p.pv}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">浏览几个页面后这里会出现统计。</p>`}
+      <div class="panel"><h3>页面浏览排行 <span class="sub">本机真实 PV</span></h3>
+        ${d.pages.length ? `<table class="data-table"><thead><tr><th>页面</th><th>浏览次数 PV</th></tr></thead><tbody>${d.pages.map(p => `<tr><td>${esc(p.page)}</td><td>${p.pv}</td></tr>`).join("")}</tbody></table>`
+          : emptyPanel("暂无页面浏览记录", "浏览几个页面后，这里会按访问次数排行。")}
       </div>
-      <div class="panel"><h3>实时访问日志 <span class="sub">最近 20 条（含模拟历史）</span></h3>
-        <div class="log-list">${d.logs.map(l => `<div class="log-item">
+      <div class="panel"><h3>实时访问日志 <span class="sub">本机最近 20 条真实访问</span></h3>
+        ${d.logs.length ? `<div class="log-list">${d.logs.slice(0, 20).map(l => `<div class="log-item">
           <span class="time">${LXTracker.fmtTime(l.time)}</span>
-          <div class="body"><b>${l.title || l.page}</b> <span class="badge-src">${l.source}</span> <span class="badge-dev">${l.device}</span>
-          <div class="meta"><span class="ip">${l.ip}</span> · ${l.region} · ${l.isp} · 停留${l.stay}s${l.mock ? " · 模拟" : " · 本机"}</div></div></div>`).join("")}</div>
+          <div class="body"><b>${esc(l.title || l.page)}</b> <span class="badge-src">${esc(l.source)}</span> <span class="badge-dev">${esc(l.device)}</span>
+          <div class="meta"><span class="ip">${l.ip ? esc(l.ip) : "IP查询中"}</span> · ${esc(l.region)} · ${esc(l.isp || "运营商未知")} · 停留${l.stay}s · 本机</div></div></div>`).join("")}</div>`
+          : emptyPanel("暂无访问日志", "刷新或浏览页面后，这里会实时记录每次访问。")}
       </div>
     </div>`;
+  }
+
+  function bindStats() {
+    const btn = $("#ipRetry");
+    if (btn) btn.onclick = async () => {
+      btn.disabled = true;
+      btn.textContent = "查询中…";
+      await LXTracker.locateIp(true); // applyIp 会在统计页自动刷新
+    };
   }
 
   /* ============================================================
@@ -748,13 +773,13 @@
       { e: "🧺", t: "购物车与下单", d: "数量增减、勾选结算、删除、满减与优惠券、运费计算、收货地址、模拟支付、生成订单。", u: ["购物车本地持久化", "优惠券/满59免邮", "模拟下单流程"] },
       { e: "📦", t: "订单与收藏", d: "订单状态流转（待发货→确认收货→已完成）、再次购买；商品收藏、最近浏览记录。", u: ["我的订单", "收藏夹", "浏览历史"] },
       { e: "👤", t: "用户体系（模拟）", d: "注册、登录、退出，表单校验；登录态与购物车、订单、地址均保存在浏览器本地。", u: ["注册/登录校验", "一键体验账号", "localStorage 存储"] },
-      { e: "📊", t: "站长数据分析", d: "LX-Tracker 统计模块：PV/UV/IP、归属地与运营商、来源渠道、设备、点击热区、热门商品、停留时长、实时日志；预留百度统计/51LA 接入。", u: ["IP来源与地域", "点击/CTR/热区", "7日趋势看板"] },
+      { e: "📊", t: "站长数据分析（真实采集）", d: "LX-Tracker 记录本机真实 PV/UV、点击/CTR、热区、停留、设备、来源与实时日志；当前访客 IP 与归属地由免费接口实时查询，无数据时显示空态，不使用模拟数字；预留百度统计/51LA 接入。", u: ["真实点击/热区/停留", "当前 IP 归属地查询", "来源 UTM 追踪与趋势"] },
       { e: "📱", t: "响应式与交互", d: "适配电脑、平板、手机；轮播、倒计时、Toast、弹窗、选项卡、空状态等完整反馈。", u: ["移动端适配", "动效与反馈", "真实超市视觉"] }
     ];
     return `
     <section class="feat-hero">
       <h1>📋 “邻里优选”功能一览</h1>
-      <p>本页供指导老师快速了解网站已实现的功能与技术方案。项目为虚拟本地线上超市：无真实运营、无真实支付、不部署数据库，使用免费静态托管与免费二级域名，访客与点击率等数据采用前端模拟 + 可接入真实站长工具的方式实现。</p>
+      <p>本页供指导老师快速了解网站已实现的功能与技术方案。项目为虚拟本地线上超市：无真实运营、无真实支付、不部署数据库，使用免费静态托管与免费二级域名；站长统计全部为真实采集数据（本机访问行为 + 免费接口实时查询当前 IP 归属地），并可接入百度统计 / 51LA 获取全网访客数据。</p>
       <div class="badges"><span>HTML5 + CSS3 + 原生 JS</span><span>localStorage 模拟数据库</span><span>GitHub Pages 免费托管</span><span>LX-Tracker 站长统计</span><span>响应式 / 多页面跳转</span></div>
       <a class="btn" href="features-overview.pdf" target="_blank" download="邻里优选-功能一览.pdf" style="background:#fff;color:var(--green-d);margin-top:16px;font-weight:700">⬇ 下载功能一览 PDF（供老师查阅）</a>
     </section>
@@ -785,8 +810,8 @@
           <tr><td>交易模拟</td><td>收货地址、结算、模拟支付、生成订单、确认收货、再次购买</td><td>checkout.html / orders.html</td><td class="status-ok">✔ 已完成</td></tr>
           <tr><td>用户中心</td><td>注册、登录、退出、表单校验、收藏、浏览历史</td><td>login/register/favorites.html</td><td class="status-ok">✔ 已完成</td></tr>
           <tr><td>互动</td><td>意见留言、关于我们、联系我们</td><td>contact.html / about.html</td><td class="status-ok">✔ 已完成</td></tr>
-          <tr><td>站长统计</td><td>PV/UV/IP、归属地、来源、设备、点击热区、停留、实时日志、7日趋势</td><td>stats.html + tracker.js（模拟，可接百度统计/51LA）</td><td class="status-ok">✔ 已完成</td></tr>
-          <tr><td>推广模拟</td><td>微信社群/地推/搜索/朋友圈等渠道占比与推广分析</td><td>站长看板 + 报告第3章</td><td class="status-ok">✔ 已完成</td></tr>
+          <tr><td>站长统计</td><td>真实 PV/UV、当前公网 IP 与归属地、来源、设备、点击热区、停留、实时日志、7日趋势（无样本显示空态）</td><td>stats.html + tracker.js（真实采集 + ipapi/ipwho 实时查询，可接百度统计/51LA）</td><td class="status-ok">✔ 已完成</td></tr>
+          <tr><td>推广分析</td><td>UTM 推广链接渠道追踪、真实来源占比；微信/地推/搜索等推广策略分析（报告第3章）</td><td>站长看板 + 报告第3章</td><td class="status-ok">✔ 已完成</td></tr>
           <tr><td>部署上线</td><td>GitHub 仓库 + GitHub Pages 免费二级域名</td><td>GitHub Pages</td><td class="status-ok">✔ 已完成</td></tr>
           <tr><td>数据库/真实支付</td><td>—</td><td>按任务要求不部署数据库、不接真实支付，以本地存储模拟</td><td>— 按要求省略</td></tr>
         </tbody>
@@ -815,16 +840,16 @@
 ├── features.html     功能一览（本页）
 └── assets/
     ├── style.css     全局样式（响应式）
-    ├── data.js       商品/轮播/优惠券/地域数据
+    ├── data.js       商品/轮播/优惠券等静态数据
     ├── store.js      购物车/订单/收藏/用户本地状态
-    ├── tracker.js    站长统计模拟模块（可接百度统计/51LA）
+    ├── tracker.js    站长真实统计模块（IP查询，可接百度统计/51LA）
     └── images/       真实商品与横幅图片</div>
     </div>
 
     <div class="feat-table-wrap">
       <h2>三、站长统计工具说明（重点）</h2>
-      <p style="color:#4b5563;line-height:2">本项目在<b>无后端、无真实域名备案</b>的条件下，使用自研前端模块 <b>LX-Tracker</b> 完成统计演示：本机访问的 PV/UV/点击/停留/设备为真实记录；IP 归属地、运营商、来源渠道与历史日志为<b>模拟数据</b>（纯前端无法获取访客真实 IP）。</p>
-      <p style="color:#4b5563;line-height:2">若部署到正式域名，推荐接入国内免费站长工具，可获得真实 IP 归属地、来源、热力图与实时访客：</p>
+      <p style="color:#4b5563;line-height:2">本项目在<b>无后端、无数据库</b>的条件下，使用自研前端模块 <b>LX-Tracker</b> 做<b>真实数据采集</b>，看板不包含任何模拟数字：本机访问的 PV/UV、商品与按钮点击、曝光、停留、设备、来源（referrer/UTM）、页面浏览与实时日志均如实记录；当前访客的公网 IP、归属地与运营商通过免费接口 <b>ipip.net / ipwho.is / ip.sb</b>（国内优先，含太平洋网络 JSONP 兜底）由浏览器实时查询（仅查询当前访客，不经过本网站服务器）。没有真实样本的维度（如其他访客的地域分布、全网来源占比、历史趋势、热力图）一律显示空状态，不编造数据。</p>
+      <p style="color:#4b5563;line-height:2">若部署到正式域名并需要<b>所有访客</b>的真实 IP 地域、来源、热力图与实时访客，推荐接入国内免费站长工具：</p>
       <table class="data-table" style="margin-top:10px">
         <thead><tr><th>工具</th><th>特点</th><th>接入方式</th></tr></thead>
         <tbody>
@@ -851,7 +876,7 @@ window.LX_TRACKER_CONFIG = {
   /* ============================================================
    * 启动：渲染当前页 + 统计
    * ============================================================ */
-  function render() {
+  function render(keepScroll) {
     const map = {
       home: pageHome, category: pageCategory, detail: pageDetail, cart: pageCart,
       checkout: pageCheckout, orders: pageOrders, favorites: pageFavorites,
@@ -860,15 +885,17 @@ window.LX_TRACKER_CONFIG = {
     };
     const fn = map[PAGE] || pageHome;
     renderShell(fn());
-    const bindMap = { home: bindHome, detail: bindDetail, cart: bindCart, checkout: bindCheckout, login: bindLogin, register: bindRegister, contact: bindContact };
+    const bindMap = { home: bindHome, detail: bindDetail, cart: bindCart, checkout: bindCheckout, login: bindLogin, register: bindRegister, contact: bindContact, stats: bindStats };
     if (bindMap[PAGE]) bindMap[PAGE]();
-    /* 统计：页面浏览 + 真实站长工具 */
+    if (!keepScroll) window.scrollTo(0, 0);
+  }
+  window.LXRender = render;
+  document.addEventListener("DOMContentLoaded", () => {
+    /* 仅在整页加载时记录一次 PV，避免局部重渲染重复计数 */
     if (window.LXTracker) {
       LXTracker.pageView(location.pathname.split("/").pop() || "index.html", PAGE_TITLE[PAGE]);
       LXTracker.loadRealTracker();
     }
-    window.scrollTo(0, 0);
-  }
-  window.LXRender = render;
-  document.addEventListener("DOMContentLoaded", render);
+    render();
+  });
 })();
