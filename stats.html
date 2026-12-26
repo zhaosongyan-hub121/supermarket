@@ -1,116 +1,17 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>数据统计 · 邻里优选</title>
-  <link rel="stylesheet" href="assets/style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="邻里优选——面向社区的本地线上超市虚拟实践项目：生鲜果蔬、肉禽蛋品、乳品烘焙、休闲零食、粮油调味、日用百货线上下单、配送到家。">
+<title>站长统计 - 邻里优选本地线上超市</title>
+<link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="container">
-      <a class="brand" href="index.html"><span class="logo">🛒</span>邻里优选</a>
-      <nav class="nav">
-        <a href="index.html">首页</a>
-        <a href="category.html">全部商品</a>
-        <a href="cart.html">购物车<span class="cart-badge">0</span></a>
-        <a href="stats.html" class="active">数据统计</a>
-        <a href="about.html">关于我们</a>
-        <a href="contact.html">联系留言</a>
-        <a href="login.html">登录</a>
-        <a href="register.html">注册</a>
-      </nav>
-    </div>
-  </header>
-
-  <main class="container" style="padding:22px 18px;">
-    <section class="section">
-      <div class="section-head"><h2>运营数据概览（模拟）</h2></div>
-      <div class="stat-grid" id="statCards"></div>
-      <div class="notice">📌 本页数据为课程实践模拟：访客数（UV）、浏览量（PV）来自浏览器本地计数，商品浏览与点击为本地模拟统计；近 7 日趋势与渠道占比为演示基线数据，不连接数据库和真实统计服务。</div>
-    </section>
-
-    <section class="panel">
-      <h3>近 7 日访客与点击趋势（模拟基线）</h3>
-      <table class="data-table">
-        <thead><tr><th>日期</th><th>独立访客 UV</th><th>浏览量 PV</th><th>商品点击数</th><th>点击率（点击/UV）</th></tr></thead>
-        <tbody id="trendBody"></tbody>
-      </table>
-    </section>
-
-    <section class="panel">
-      <h3>流量来源渠道占比（模拟）</h3>
-      <div id="sourceBox"></div>
-    </section>
-
-    <section class="panel">
-      <h3>商品点击排行（本地计数）</h3>
-      <table class="data-table">
-        <thead><tr><th>商品</th><th>浏览量</th><th>点击量</th><th>点击率</th></tr></thead>
-        <tbody id="goodsRank"></tbody>
-      </table>
-    </section>
-
-    <section class="panel">
-      <h3>受访页面排行（本地计数）</h3>
-      <table class="data-table">
-        <thead><tr><th>页面</th><th>访问次数</th></tr></thead>
-        <tbody id="pageRank"></tbody>
-      </table>
-    </section>
-  </main>
-
-  <footer>
-    <div class="container"><div>邻里优选 · 本地线上超市（综合创新实践虚拟项目）</div></div>
-  </footer>
-
-  <script src="assets/data.js"></script>
-  <script src="assets/site.js"></script>
-  <script>
-    function read(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
-
-    const uv = read("lx_uv", 0);
-    const pv = read("lx_pv", 0);
-    const views = read("lx_views", {});
-    const clicks = read("lx_clicks", {});
-    const pagePv = read("lx_page_pv", {});
-
-    const totalViews = Object.values(views).reduce((a, b) => a + b, 0);
-    const totalClicks = Object.values(clicks).reduce((a, b) => a + b, 0);
-    const ctr = totalViews ? (totalClicks / totalViews * 100).toFixed(1) + "%" : "0%";
-
-    document.getElementById("statCards").innerHTML = [
-      { num: uv, label: "累计独立访客 UV" },
-      { num: pv, label: "累计浏览量 PV" },
-      { num: totalClicks, label: "商品点击总量" },
-      { num: ctr, label: "商品平均点击率" }
-    ].map(s => `<div class="stat-card"><div class="num">${s.num}</div><div class="label">${s.label}</div></div>`).join("");
-
-    const trend = LX.baseline7();
-    document.getElementById("trendBody").innerHTML = trend.map(t => {
-      const rate = (t.clicks / t.uv * 100).toFixed(1) + "%";
-      return `<tr><td>${t.day}</td><td>${t.uv}</td><td>${t.pv}</td><td>${t.clicks}</td><td>${rate}</td></tr>`;
-    }).join("");
-
-    const maxShare = Math.max(...LX.SOURCES.map(s => s.share));
-    document.getElementById("sourceBox").innerHTML = LX.SOURCES.map(s => `
-      <div style="margin-bottom:14px;">
-        <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px;"><span>${s.name}</span><span>${(s.share * 100).toFixed(0)}%</span></div>
-        <div class="bar"><i style="width:${(s.share / maxShare * 100).toFixed(0)}%"></i></div>
-      </div>`).join("");
-
-    const rank = PRODUCTS.map(p => ({
-      p, v: views[p.id] || 0, c: clicks[p.id] || 0
-    })).sort((a, b) => b.c - a.c);
-    document.getElementById("goodsRank").innerHTML = rank.map(r => {
-      const rate = r.v ? (r.c / r.v * 100).toFixed(1) + "%" : "0%";
-      return `<tr><td>${r.p.emoji} ${r.p.name}</td><td>${r.v}</td><td>${r.c}</td><td>${rate}</td></tr>`;
-    }).join("");
-
-    const pages = Object.entries(pagePv).sort((a, b) => b[1] - a[1]);
-    document.getElementById("pageRank").innerHTML = pages.length
-      ? pages.map(([name, n]) => `<tr><td>${name}</td><td>${n}</td></tr>`).join("")
-      : `<tr><td colspan="2">暂无访问记录</td></tr>`;
-  </script>
+<div id="root" data-page="stats"></div>
+<script src="assets/data.js"></script>
+<script src="assets/store.js"></script>
+<script src="assets/tracker.js"></script>
+<script src="assets/site.js"></script>
 </body>
 </html>

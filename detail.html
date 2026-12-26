@@ -1,72 +1,17 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>商品详情 · 邻里优选</title>
-  <link rel="stylesheet" href="assets/style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="邻里优选——面向社区的本地线上超市虚拟实践项目：生鲜果蔬、肉禽蛋品、乳品烘焙、休闲零食、粮油调味、日用百货线上下单、配送到家。">
+<title>商品详情 - 邻里优选本地线上超市</title>
+<link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="container">
-      <a class="brand" href="index.html"><span class="logo">🛒</span>邻里优选</a>
-      <nav class="nav">
-        <a href="index.html">首页</a>
-        <a href="category.html" class="active">全部商品</a>
-        <a href="cart.html">购物车<span class="cart-badge">0</span></a>
-        <a href="stats.html">数据统计</a>
-        <a href="about.html">关于我们</a>
-        <a href="contact.html">联系留言</a>
-        <a href="login.html">登录</a>
-        <a href="register.html">注册</a>
-      </nav>
-    </div>
-  </header>
-
-  <main class="container" style="padding:22px 18px;">
-    <div id="detailBox"></div>
-  </main>
-
-  <footer>
-    <div class="container">
-      <div>邻里优选 · 本地线上超市（综合创新实践虚拟项目）</div>
-      <div><a href="category.html">返回商品列表</a></div>
-    </div>
-  </footer>
-
-  <script src="assets/data.js"></script>
-  <script src="assets/site.js"></script>
-  <script>
-    const id = new URLSearchParams(location.search).get("id");
-    const p = LX.byId(id);
-    const box = document.getElementById("detailBox");
-
-    if (!p) {
-      box.innerHTML = `<div class="empty"><div class="emoji">😕</div><p>未找到该商品</p><p style="margin-top:12px"><a class="btn" href="category.html">返回商品列表</a></p></div>`;
-    } else {
-      LX.recordProductClick(p.id);
-      box.innerHTML = `
-      <div class="detail-wrap">
-        <div class="detail-thumb">${p.emoji}</div>
-        <div class="detail-info">
-          <h1>${p.name}</h1>
-          <div class="goods-tags">${p.tags.map(t => `<em>${t}</em>`).join("")}</div>
-          <div class="price goods-price"><span class="now" style="color:var(--orange);font-size:28px;font-weight:700">¥${LX.fmt(p.price)}</span><span class="old">¥${LX.fmt(p.oldPrice)}</span></div>
-          <div class="desc">${p.desc}</div>
-          <ul class="meta-list">
-            <li><span>商品分类</span><span>${p.cat}</span></li>
-            <li><span>累计销量（模拟）</span><span>${p.sales} 件</span></li>
-            <li><span>配送范围</span><span>周边社区 3 公里内</span></li>
-            <li><span>售后说明</span><span>生鲜商品质量问题可在站点留言反馈</span></li>
-          </ul>
-          <div class="goods-ops">
-            <button class="btn orange" onclick="LX.addCart(${p.id},1);LX.btnClick('detail_add_cart');location.href='cart.html'">加入购物车</button>
-            <a class="btn ghost" href="category.html">继续逛逛</a>
-          </div>
-          <div class="form-tip">本页面为静态模拟商品信息，不连接库存与订单数据库，下单仅为流程演示。</div>
-        </div>
-      </div>`;
-    }
-  </script>
+<div id="root" data-page="detail"></div>
+<script src="assets/data.js"></script>
+<script src="assets/store.js"></script>
+<script src="assets/tracker.js"></script>
+<script src="assets/site.js"></script>
 </body>
 </html>

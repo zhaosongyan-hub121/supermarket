@@ -1,107 +1,17 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>联系留言 · 邻里优选</title>
-  <link rel="stylesheet" href="assets/style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="邻里优选——面向社区的本地线上超市虚拟实践项目：生鲜果蔬、肉禽蛋品、乳品烘焙、休闲零食、粮油调味、日用百货线上下单、配送到家。">
+<title>联系我们 - 邻里优选本地线上超市</title>
+<link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="container">
-      <a class="brand" href="index.html"><span class="logo">🛒</span>邻里优选</a>
-      <nav class="nav">
-        <a href="index.html">首页</a>
-        <a href="category.html">全部商品</a>
-        <a href="cart.html">购物车<span class="cart-badge">0</span></a>
-        <a href="stats.html">数据统计</a>
-        <a href="about.html">关于我们</a>
-        <a href="contact.html" class="active">联系留言</a>
-        <a href="login.html">登录</a>
-        <a href="register.html">注册</a>
-      </nav>
-    </div>
-  </header>
-
-  <main class="container" style="padding:22px 18px;">
-    <div class="detail-wrap" style="grid-template-columns:1fr 1fr;">
-      <div class="form-card" style="margin:0;max-width:none;">
-        <h2>在线留言（模拟）</h2>
-        <form id="msgForm">
-          <div class="form-row">
-            <label>姓名</label>
-            <input type="text" id="mName" placeholder="您的称呼">
-          </div>
-          <div class="form-row">
-            <label>联系方式</label>
-            <input type="text" id="mPhone" placeholder="手机号或微信（模拟）">
-          </div>
-          <div class="form-row">
-            <label>留言内容</label>
-            <textarea id="mText" placeholder="配送建议、商品反馈或问题咨询…"></textarea>
-          </div>
-          <button class="btn" style="width:100%" type="submit">提交留言</button>
-        </form>
-        <div class="form-tip">留言保存在浏览器本地用于演示，不写入数据库，不代表真实客服受理。</div>
-      </div>
-
-      <div>
-        <section class="panel">
-          <h3>联系方式（模拟）</h3>
-          <ul class="meta-list">
-            <li><span>服务时间</span><span>每日 8:00 — 21:00</span></li>
-            <li><span>配送范围</span><span>周边社区 3 公里内</span></li>
-            <li><span>联系电话</span><span>024-XXXX-XXXX（演示）</span></li>
-            <li><span>社区自提点</span><span>小区门口邻里优选自提柜（演示）</span></li>
-          </ul>
-        </section>
-        <section class="panel">
-          <h3>常见问题</h3>
-          <ul class="meta-list">
-            <li><span>多久能送到？</span><span>周边社区一般 30—60 分钟内送达（演示）</span></li>
-            <li><span>满额免配送费？</span><span>满 39 元免基础配送费（演示）</span></li>
-            <li><span>生鲜有问题怎么办？</span><span>可在本页留言反馈，模拟客服跟进处理</span></li>
-          </ul>
-        </section>
-      </div>
-    </div>
-  </main>
-
-  <footer>
-    <div class="container"><div>邻里优选 · 本地线上超市（综合创新实践虚拟项目）</div></div>
-  </footer>
-
-  <script src="assets/data.js"></script>
-  <script src="assets/site.js"></script>
-  <script>
-    const MSG_KEY = "lx_messages";
-    function renderMsgs() {
-      const msgs = JSON.parse(localStorage.getItem(MSG_KEY) || "[]");
-      const old = document.getElementById("msgList");
-      if (old) old.remove();
-      if (!msgs.length) return;
-      const box = document.createElement("div");
-      box.id = "msgList";
-      box.className = "panel";
-      box.innerHTML = "<h3>已提交的留言</h3>" + msgs.map(m =>
-        `<p style="margin-bottom:10px;font-size:14px"><strong>${m.name}</strong>（${m.phone}）：${m.text}</p>`).join("");
-      document.querySelector("main").appendChild(box);
-    }
-    document.getElementById("msgForm").addEventListener("submit", function (e) {
-      e.preventDefault();
-      const name = document.getElementById("mName").value.trim();
-      const phone = document.getElementById("mPhone").value.trim();
-      const text = document.getElementById("mText").value.trim();
-      if (!name || !text) { alert("请填写姓名和留言内容"); return; }
-      const msgs = JSON.parse(localStorage.getItem(MSG_KEY) || "[]");
-      msgs.push({ name, phone, text });
-      localStorage.setItem(MSG_KEY, JSON.stringify(msgs));
-      LX.btnClick("submit_msg");
-      alert("留言提交成功（模拟）");
-      document.getElementById("msgForm").reset();
-      renderMsgs();
-    });
-    renderMsgs();
-  </script>
+<div id="root" data-page="contact"></div>
+<script src="assets/data.js"></script>
+<script src="assets/store.js"></script>
+<script src="assets/tracker.js"></script>
+<script src="assets/site.js"></script>
 </body>
 </html>
