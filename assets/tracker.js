@@ -23,8 +23,8 @@
 
   /* ===== 真实站长工具接入配置：填入 ID 即自动启用 ===== */
   window.LX_TRACKER_CONFIG = {
-    baiduId: "",   // 百度统计 hm.js? 后面那段站点 ID
-    laId: "",      // 51LA 站点 ID
+    baiduId: "44dc2f91465dbeb0c11f856291cb07aa",   // 百度统计 hm.js? 后面那段站点 ID（已接入）
+    laId: "",      // 51LA 站点 ID（备用，填入即启用）
     siteName: "邻里优选"
   };
 
@@ -408,14 +408,16 @@
   /* ===== 真实站长工具自动接入 ===== */
   function loadRealTracker() {
     const cfg = window.LX_TRACKER_CONFIG || {};
-    if (cfg.baiduId) {
+    if (cfg.baiduId && !window.__LX_BAIDU_LOADED__) {
+      window.__LX_BAIDU_LOADED__ = true;
+      window._hmt = window._hmt || [];
       const s = document.createElement("script");
       s.async = true;
       s.src = "https://hm.baidu.com/hm.js?" + cfg.baiduId;
       document.head.appendChild(s);
-      window._hmt = window._hmt || [];
     }
-    if (cfg.laId) {
+    if (cfg.laId && !window.__LX_51LA_LOADED__) {
+      window.__LX_51LA_LOADED__ = true;
       const s = document.createElement("script");
       s.async = true;
       s.src = "https://sdk.51.la/js-sdk-pro.min.js";
