@@ -84,7 +84,19 @@
           <a class="h-action" href="favorites.html"><span class="ico">❤</span>收藏</a>
           <a class="h-action" href="cart.html" style="position:relative"><span class="ico">🛒</span>购物车<span class="cart-badge" id="cartBadge">0</span></a>
           ${user
-            ? `<a class="h-action" href="javascript:void(0)" id="userMenu"><span class="ico">👤</span>${esc(user.name)}</a>`
+            ? `<div class="user-menu" id="userMenuWrap">
+                <a class="h-action user-trigger" href="javascript:void(0)" id="userMenuBtn" aria-haspopup="true" aria-expanded="false">
+                  <span class="ico">👤</span><span class="uname">${esc(user.name)}</span><span class="caret">▾</span>
+                </a>
+                <div class="user-dropdown" id="userDropdown">
+                  <div class="ud-head">👋 ${esc(user.name)}<small>${user.phone ? esc(user.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2")) : (user.registered ? "本地注册账号" : "本地体验账号")}</small></div>
+                  <a href="login.html">👤 个人中心 / 地址</a>
+                  <a href="orders.html">📦 我的订单</a>
+                  <a href="favorites.html">❤ 我的收藏</a>
+                  <a href="cart.html">🛒 购物车</a>
+                  <button type="button" class="ud-logout" data-action="logout">🚪 退出登录</button>
+                </div>
+              </div>`
             : `<a class="h-action" href="login.html"><span class="ico">👤</span>登录/注册</a>`}
         </div>
       </div>
@@ -134,6 +146,17 @@
       }
     });
     document.addEventListener("click", async e => {
+      const menuWrap = $("#userMenuWrap");
+      const menuBtn = e.target.closest("#userMenuBtn");
+      if (menuBtn) {
+        e.preventDefault();
+        const open = menuWrap.classList.toggle("open");
+        menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        return;
+      }
+      if (menuWrap && menuWrap.classList.contains("open") && !e.target.closest("#userMenuWrap")) {
+        menuWrap.classList.remove("open");
+      }
       const actEl = e.target.closest("[data-action]");
       if (!actEl) return;
       const act = actEl.dataset.action, id = Number(actEl.dataset.id);
@@ -158,6 +181,10 @@
         if (o) { o.items.forEach(it => Store.addCart(it.id, it.qty)); updateBadge(); toast("商品已重新加入购物车"); location.href = "cart.html"; }
       } else if (act === "logout") {
         Store.logout(); toast("已退出登录"); location.href = "index.html";
+      } else if (act === "order-cancel") {
+        if (await confirmModal("取消订单", "确定取消该订单吗？取消后可在“已取消”分类中查看。")) {
+          Store.cancelOrder(actEl.dataset.no); toast("订单已取消"); render();
+        }
       }
     });
   }
@@ -314,7 +341,7 @@
         <div class="detail-ops">
           <button class="btn orange" id="dAdd">🛒 加入购物车</button>
           <button class="btn red" id="dBuy">⚡ 立即购买</button>
-          <button class="btn ghost" data-action="fav" data-id="${p.id}" id="dFav">${Store.isFav(p.id) ? "❤ 已收藏" : "♡ 收藏"}</button>
+          <button class="btn ghost" id="dFav">${Store.isFav(p.id) ? "❤ 已收藏" : "♡ 收藏"}</button>
         </div>
       </div>
     </section>
@@ -439,8 +466,11 @@
     const coupon = COUPONS.find(c => c.id === couponId && goodsTotal >= c.threshold);
     const discount = coupon ? coupon.amount : 0;
     const pay = goodsTotal + fee - discount;
+    const here = "checkout.html" + location.search;
+    const loginTip = user ? "" : `<div class="mock-note login-tip">👤 你正在以<b>游客</b>身份结算，订单仅保存在本机浏览器。可先 <a href="login.html?redirect=${encodeURIComponent(here)}">登录 / 注册</a> 后再下单，也可以直接提交订单。</div>`;
     return `
     <div class="crumb"><a href="cart.html">购物车</a> / 确认订单</div>
+    ${loginTip}
     <section class="addr-card">
       <div class="icon">📍</div>
       ${addr ? `<div class="info"><div class="name">${esc(addr.name)}<span>${esc(addr.phone)}</span></div><div class="detail">${esc(addr.region)} ${esc(addr.detail)}</div></div>`
@@ -489,16 +519,20 @@
       let items = Store.cartItems(); if (ids.length) items = items.filter(p => ids.includes(p.id));
       const goodsTotal = items.reduce((s, p) => s + p.price * p.qty, 0);
       const fee = goodsTotal >= 59 ? 0 : 6;
-      const coupon = COUPONS.find(c => c.id === (qs.get("coupon") || "") && goodsTotal >= c.threshold);
+      const couponId = qs.get("coupon") || "";
+      const coupon = COUPONS.find(c => c.id === couponId && goodsTotal >= c.threshold);
       const discount = coupon ? coupon.amount : 0;
+      const buyer = (Store.getUser() && Store.getUser().name) || "游客";
       const order = {
         no: "LX" + Date.now().toString().slice(-10),
         time: new Date().toLocaleString("zh-CN", { hour12: false }),
+        buyer,
         items: items.map(p => ({ id: p.id, name: p.name, img: p.img, price: p.price, qty: p.qty })),
         goodsTotal, fee, discount, pay: goodsTotal + fee - discount,
         addr: a, status: "待发货", payMethod: "模拟在线支付"
       };
       Store.createOrder(order);
+      if (couponId) Store.useCoupon(couponId);
       Store.clearCart(items.map(p => p.id));
       sessionStorage.removeItem("lx_buy_now");
       LXTracker.btnClick("提交订单");
@@ -513,23 +547,32 @@
   function pageOrders() {
     const orders = Store.getOrders();
     const fresh = qs.get("new");
+    const tabs = ["全部", "待发货", "已完成", "已取消"];
+    const st = tabs.includes(qs.get("st")) ? qs.get("st") : "全部";
+    const countOf = s => s === "全部" ? orders.length : orders.filter(o => o.status === s).length;
+    const list = st === "全部" ? orders : orders.filter(o => o.status === st);
     if (!orders.length) return `<div class="empty"><div class="e">📦</div><p>还没有订单，快去下一单模拟体验吧</p><a class="btn" href="category.html">去购物</a></div>`;
     return `
     ${fresh ? `<div class="mock-note" style="background:var(--green-l);border-color:#b7ebc6;color:var(--green-d)">✅ 订单 <b>${esc(fresh)}</b> 提交成功！这是一条本地模拟订单，可在下方“确认收货”体验完整流程。</div>` : ""}
     <div class="crumb"><a href="index.html">首页</a> / 我的订单</div>
-    ${orders.map(o => `
-      <div class="order-item">
-        <div class="order-top"><span>订单号：${o.no}</span><span>${o.time}</span><span class="order-status ${o.status === "已完成" ? "done" : ""}">${o.status}</span></div>
+    <div class="order-tabs">
+      ${tabs.map(t => `<a class="${st === t ? "active" : ""}" href="orders.html?st=${encodeURIComponent(t)}">${t}<em>${countOf(t)}</em></a>`).join("")}
+    </div>
+    ${list.length ? list.map(o => `
+      <div class="order-item ${o.status === "已取消" ? "is-cancel" : ""}">
+        <div class="order-top"><span>订单号：${o.no}</span><span>${o.time}</span><span class="order-status ${o.status === "已完成" ? "done" : o.status === "已取消" ? "cancel" : ""}">${o.status}</span></div>
         ${o.items.map(it => `<div class="og-row"><img src="${it.img}" alt=""><div class="n">${esc(it.name)}</div><div class="q">×${it.qty}</div><div class="p">¥${money(it.price * it.qty)}</div></div>`).join("")}
         <div class="order-foot">
-          <div style="font-size:13px;color:var(--muted)">📍 ${esc(o.addr.name)} ${esc(o.addr.phone)} · ${esc(o.addr.region)}${esc(o.addr.detail)}</div>
-          <div style="display:flex;gap:12px;align-items:center">
+          <div style="font-size:13px;color:var(--muted)">${o.buyer ? `🧑‍🦱 下单人：${esc(o.buyer)} · ` : ""}📍 ${esc(o.addr.name)} ${esc(o.addr.phone)} · ${esc(o.addr.region)}${esc(o.addr.detail)}</div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
             <span class="total">实付 <b>¥${money(o.pay)}</b></span>
-            ${o.status === "待发货" ? `<button class="btn sm ghost" data-action="order-confirm" data-no="${o.no}">确认收货</button>` : ""}
+            ${o.status === "待发货" ? `<button class="btn sm line" style="color:var(--red);border-color:#f3c6c6" data-action="order-cancel" data-no="${o.no}">取消订单</button>
+              <button class="btn sm ghost" data-action="order-confirm" data-no="${o.no}">确认收货</button>` : ""}
             <button class="btn sm line" data-action="order-rebuy" data-no="${o.no}">再次购买</button>
           </div>
         </div>
-      </div>`).join("")}`;
+      </div>`).join("")
+      : `<div class="empty"><div class="e">🗂️</div><p>当前“${st}”分类下还没有订单</p><a class="btn" href="category.html">去购物</a></div>`}`;
   }
 
   /* ============================================================
@@ -551,46 +594,133 @@
    * 页面：登录 / 注册
    * ============================================================ */
   function pageLogin() {
-    if (Store.getUser()) return `<div class="form-card"><h2>已登录</h2><p class="sub">当前账号：${esc(Store.getUser().name)}（本地模拟）</p><button class="btn block" data-action="logout">退出登录</button></div>`;
+    const user = Store.getUser();
+    if (user) {
+      const orders = Store.getOrders();
+      const addr = Store.getAddr();
+      const maskPhone = user.phone ? user.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2") : "";
+      return `<div class="form-card profile-card">
+        <div class="profile-head">
+          <div class="avatar">${esc((user.name || "游").slice(0, 1))}</div>
+          <div>
+            <h2>你好，${esc(user.name)}</h2>
+            <p class="sub">${maskPhone ? esc(maskPhone) + " · " : ""}${user.registered ? "已注册账号" : "本地体验账号"}${user.createdAt ? " · 注册于 " + esc(user.createdAt) : ""}</p>
+          </div>
+        </div>
+        <div class="profile-stats">
+          <a href="orders.html"><b>${orders.length}</b><span>全部订单</span></a>
+          <a href="orders.html?st=${encodeURIComponent("待发货")}"><b>${orders.filter(o => o.status === "待发货").length}</b><span>待发货</span></a>
+          <a href="orders.html?st=${encodeURIComponent("已完成")}"><b>${orders.filter(o => o.status === "已完成").length}</b><span>已完成</span></a>
+          <a href="favorites.html"><b>${Store.getFav().length}</b><span>我的收藏</span></a>
+          <a href="cart.html"><b>${Store.cartCount()}</b><span>购物车</span></a>
+        </div>
+        <div class="profile-grid">
+          <section class="profile-box" id="addr">
+            <h3>📍 收货地址</h3>
+            ${addr ? `<div class="addr-card" style="box-shadow:none;border:1px solid #eef0f3;margin:0 0 14px">
+              <div class="icon">📍</div>
+              <div class="info"><div class="name">${esc(addr.name)}<span>${esc(addr.phone)}</span></div><div class="detail">${esc(addr.region)} ${esc(addr.detail)}</div></div>
+            </div>` : `<p class="muted" style="font-size:13px;margin:0 0 14px">尚未保存收货地址，可在下方添加，下单时自动带出。</p>`}
+            <div class="form-row"><label>收货人</label><input id="aName" value="${addr ? esc(addr.name) : esc(user.name || "")}" placeholder="请输入收货人姓名"></div>
+            <div class="form-row"><label>手机号</label><input id="aPhone" maxlength="11" value="${addr ? esc(addr.phone) : ""}" placeholder="请输入11位手机号"></div>
+            <div class="form-row"><label>所在区域</label><input id="aRegion" value="${addr ? esc(addr.region) : "辽宁省沈阳市和平区"}" placeholder="省 / 市 / 区"></div>
+            <div class="form-row"><label>详细地址</label><input id="aDetail" value="${addr ? esc(addr.detail) : ""}" placeholder="小区 / 楼栋 / 门牌号"></div>
+            <button class="btn sm" id="saveProfileAddr">💾 保存地址</button>
+          </section>
+          <section class="profile-box">
+            <h3>⚙️ 账号与安全</h3>
+            <p class="form-tip" style="margin-top:0">本项目为纯前端课程实践：账号、密码、订单与地址仅保存在当前浏览器的 localStorage 中，<b>不上传服务器、不连接数据库</b>，清除浏览器数据后会丢失；请勿使用真实密码。</p>
+            <a class="btn ghost block" href="register.html" style="margin-top:12px">注册新账号 / 切换账号</a>
+            <button class="btn red block" data-action="logout" style="margin-top:10px">🚪 退出登录</button>
+            <a class="btn line block" href="index.html" style="margin-top:10px">返回首页继续购物</a>
+          </section>
+        </div>
+      </div>`;
+    }
     return `<div class="form-card">
       <h2>欢迎回来</h2><p class="sub">登录邻里优选，开启便民购物</p>
       <form id="loginForm">
-        <div class="form-row"><label>手机号 / 账号</label><input id="liName" placeholder="请输入手机号或账号" required></div>
-        <div class="form-row"><label>密码</label><input id="liPwd" type="password" placeholder="请输入密码" required></div>
+        <div class="form-row"><label>手机号 / 用户名</label><input id="liName" placeholder="请输入手机号或用户名" autocomplete="username"></div>
+        <div class="form-row"><label>密码</label><input id="liPwd" type="password" placeholder="请输入密码" autocomplete="current-password"></div>
         <div class="form-err" id="liErr"></div>
         <button class="btn block" type="submit">登 录</button>
       </form>
+      <div id="liExtra"></div>
       <div class="form-switch">还没有账号？<a href="register.html">立即注册</a></div>
-      <p class="form-tip">演示说明：本项目不连接数据库，输入任意账号密码即可登录，信息仅保存在本机浏览器。</p>
+      <p class="form-tip">演示说明：本项目不连接数据库。已注册账号需校验密码；未注册账号可点“一键体验演示账号”直接进入，信息仅保存在本机浏览器。</p>
       <button class="btn ghost block" style="margin-top:10px" id="demoLogin">⚡ 一键体验演示账号</button>
     </div>`;
   }
   function bindLogin() {
+    const saveAddr = $("#saveProfileAddr");
+    if (saveAddr) saveAddr.onclick = () => {
+      const a = { name: $("#aName").value.trim(), phone: $("#aPhone").value.trim(), region: $("#aRegion").value.trim(), detail: $("#aDetail").value.trim() };
+      if (!a.name || !/^1\d{10}$/.test(a.phone) || !a.region || !a.detail) return toast("请完整填写地址，手机号为11位");
+      Store.saveAddr(a); toast("地址已保存"); render();
+    };
+    if (location.hash === "#addr") setTimeout(() => { const el = $("#addr"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80);
     const f = $("#loginForm"); if (!f) return;
-    f.onsubmit = e => { e.preventDefault(); const name = $("#liName").value.trim(), pwd = $("#liPwd").value; if (!name || !pwd) { $("#liErr").textContent = "请输入账号和密码"; return; } Store.login({ name }); toast("登录成功"); location.href = qs.get("redirect") || "index.html"; };
-    $("#demoLogin").onclick = () => { Store.login({ name: "体验用户" }); toast("已使用演示账号登录"); location.href = "index.html"; };
+    const err = $("#liErr"), extra = $("#liExtra");
+    const afterLogin = () => { location.href = qs.get("redirect") || "index.html"; };
+    f.onsubmit = e => {
+      e.preventDefault();
+      const name = $("#liName").value.trim(), pwd = $("#liPwd").value;
+      err.textContent = ""; extra.innerHTML = "";
+      if (!name || !pwd) { err.textContent = "请输入账号和密码"; return; }
+      const r = Store.loginAccount(name, pwd);
+      if (r.ok) { toast("登录成功"); afterLogin(); return; }
+      if (r.code === "bad_pwd") { err.textContent = r.msg; return; }
+      const isPhone = /^1\d{10}$/.test(name);
+      err.textContent = "该账号尚未注册";
+      extra.innerHTML = `<div class="reg-guide">
+        <p>检测到「${esc(name)}」还没有注册，你可以先注册一个本地账号，或使用体验账号直接进入：</p>
+        <div class="reg-guide-ops">
+          <a class="btn sm" href="register.html?phone=${encodeURIComponent(isPhone ? name : "")}&name=${encodeURIComponent(isPhone ? "" : name)}">📝 去注册</a>
+          <button type="button" class="btn sm ghost" id="guestLogin">⚡ 先用体验账号进入</button>
+        </div></div>`;
+      const g = $("#guestLogin");
+      if (g) g.onclick = () => { Store.loginGuest("体验用户"); toast("已进入体验账号"); afterLogin(); };
+    };
+    const demo = $("#demoLogin");
+    if (demo) demo.onclick = () => { Store.loginGuest("体验用户"); toast("已使用演示账号登录"); afterLogin(); };
   }
   function pageRegister() {
+    const user = Store.getUser();
+    if (user) return `<div class="form-card">
+      <h2>当前已登录</h2><p class="sub">你已登录为「${esc(user.name)}」，如需注册新账号请先退出当前账号。</p>
+      <a class="btn block" href="login.html">进入个人中心</a>
+      <button class="btn ghost block" data-action="logout" style="margin-top:10px">退出并切换账号</button>
+    </div>`;
+    const prePhone = qs.get("phone") || "", preName = qs.get("name") || "";
     return `<div class="form-card">
-      <h2>创建账号</h2><p class="sub">注册即领 5 元新人无门槛券</p>
+      <h2>创建账号</h2><p class="sub">注册即领 5 元新人无门槛券（仅本机演示）</p>
       <form id="regForm">
-        <div class="form-row"><label>用户名</label><input id="rgName" placeholder="请设置用户名" required></div>
-        <div class="form-row"><label>手机号</label><input id="rgPhone" maxlength="11" placeholder="请输入11位手机号" required></div>
-        <div class="form-row"><label>设置密码</label><input id="rgPwd" type="password" placeholder="至少6位" required></div>
+        <div class="form-row"><label>用户名</label><input id="rgName" value="${esc(preName)}" placeholder="请设置用户名" autocomplete="username" required></div>
+        <div class="form-row"><label>手机号</label><input id="rgPhone" maxlength="11" value="${esc(prePhone)}" placeholder="请输入11位手机号" autocomplete="tel" required></div>
+        <div class="form-row"><label>设置密码</label><input id="rgPwd" type="password" placeholder="至少6位" autocomplete="new-password" required></div>
+        <div class="form-row"><label>确认密码</label><input id="rgPwd2" type="password" placeholder="请再次输入密码" autocomplete="new-password" required></div>
         <div class="form-err" id="rgErr"></div>
         <button class="btn block" type="submit">注册并登录</button>
       </form>
       <div class="form-switch">已有账号？<a href="login.html">返回登录</a></div>
+      <p class="form-tip">账号信息仅保存在当前浏览器（localStorage），不连接数据库；请勿使用真实密码。</p>
     </div>`;
   }
   function bindRegister() {
     const f = $("#regForm"); if (!f) return;
-    f.onsubmit = e => { e.preventDefault();
-      const name = $("#rgName").value.trim(), phone = $("#rgPhone").value.trim(), pwd = $("#rgPwd").value;
-      if (!name) return $("#rgErr").textContent = "请输入用户名";
-      if (!/^1\d{10}$/.test(phone)) return $("#rgErr").textContent = "请输入正确的11位手机号";
-      if (pwd.length < 6) return $("#rgErr").textContent = "密码至少6位";
-      Store.login({ name, phone }); toast("注册成功，已自动登录"); location.href = "index.html";
+    f.onsubmit = e => {
+      e.preventDefault();
+      const name = $("#rgName").value.trim(), phone = $("#rgPhone").value.trim(),
+        pwd = $("#rgPwd").value, pwd2 = $("#rgPwd2").value, err = $("#rgErr");
+      if (!name) return err.textContent = "请输入用户名";
+      if (!/^1\d{10}$/.test(phone)) return err.textContent = "请输入正确的11位手机号";
+      if (pwd.length < 6) return err.textContent = "密码至少6位";
+      if (pwd !== pwd2) return err.textContent = "两次输入的密码不一致";
+      const r = Store.register({ name, phone, pwd });
+      if (!r.ok) return err.textContent = r.msg;
+      Store.login({ name, phone, registered: true, createdAt: r.user.createdAt });
+      toast("注册成功，已自动登录并领取 5 元券");
+      location.href = qs.get("redirect") || "index.html";
     };
   }
 
@@ -604,7 +734,7 @@
       <h2>建设目标</h2>
       <ul><li>验证社区生鲜电商“小而美、快送达、强信任”的商业模式；</li><li>完成网站策划、页面建设、推广模拟与数据分析的全流程实践；</li><li>以纯静态、零数据库、零真实交易的方式低成本演示完整系统。</li></ul>
       <h2>技术方案</h2>
-      <p>采用 HTML5 + CSS3 + 原生 JavaScript 构建，使用 localStorage 模拟数据库，使用 GitHub Pages 托管并绑定免费二级域名；站长统计由自研 LX-Tracker 模块真实采集本机访问行为，并通过免费 IP 接口实时查询当前访客归属地，也可对接百度统计 / 51LA 获取全网数据。</p>
+      <p>采用 HTML5 + CSS3 + 原生 JavaScript 构建，使用 localStorage 模拟数据库，使用 GitHub Pages 托管并绑定免费二级域名；站长统计由自研 LX-Tracker 模块真实采集本机访问行为，并通过免费 IP 接口实时查询当前访客归属地；同时已接入百度统计，可在统计页进入其后台查看全网访客数据。</p>
       <h2>虚拟声明</h2>
       <p>本网站为课程综合创新实践的虚拟项目，商品、价格、订单、用户与交易数据均为演示用途，不代表真实经营，不发生真实支付与配送；站长统计页展示的访问行为与 IP 归属地为真实采集 / 实时查询结果。</p>
     </section>`;
@@ -673,13 +803,17 @@
     const ipFail = d.ipInfo.status === "fail";
     return `
     <div class="dash-head">
-      <div><h1>📊 站长数据分析中心</h1><p>真实访问行为 · 当前访客 IP 归属地 · 来源渠道 · 点击热区 · 停留时长（本机采集）</p></div>
-      <span class="tool-tag">🧩 统计工具：LX-Tracker 真实采集模块</span>
+      <div><h1>📊 站长数据分析中心</h1><p>本机真实访问行为 · 当前访客 IP 归属地 · 来源渠道 · 点击热区 · 停留时长</p></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+        <span class="tool-tag">🧩 LX-Tracker 本机采集</span>
+        <a class="btn sm" href="https://tongji.baidu.com/" target="_blank" rel="noopener">📈 百度统计后台 · 全网数据 ↗</a>
+      </div>
     </div>
     <div class="mock-note">
       <b>数据口径说明：</b>本页<b>不包含任何模拟数据</b>。PV / UV / 商品与按钮点击 / 曝光 / 停留时长 / 设备 / 来源 / 页面浏览 / 访问日志，均由 LX-Tracker 在访客真实访问时记录于本机浏览器（localStorage）；
       当前访客的公网 IP、归属地与运营商由免费接口 <b>ipip.net / ipwho.is / ip.sb</b>（国内优先，含太平洋网络兜底）由浏览器实时查询，仅查询当前访客，不经过本网站服务器、不入库。
-      纯静态网站无法获取<b>其他访客</b>的 IP、跨访客地域分布、全网来源占比、历史趋势与点击热力图，相关模块在没有真实样本时显示空状态；如需完整全网站长分析，可接入国内免费工具 <b>百度统计（tongji.baidu.com）</b> 或 <b>51LA（51.la）</b>，在 <code>assets/tracker.js</code> 的 <code>LX_TRACKER_CONFIG</code> 填入站点 ID 即自动加载。
+      纯静态网站无法在本页直接读取<b>其他访客</b>的 IP、跨访客地域分布、全网来源占比、历史趋势与点击热力图，相关模块在没有真实样本时显示空状态。本站已接入专业站长工具 <b>百度统计</b>（站点 ID <code>44dc2f91465dbeb0c11f856291cb07aa</code>，各页面已加载其官方统计脚本），全网 PV/UV、来源渠道、地域分布、访客画像、热力图与实时在线等汇总数据，请点击右上角“百度统计后台”登录查看（tongji.baidu.com）。
+      两者分工互补：<b>LX-Tracker 看板</b>呈现当前浏览器的实时行为明细，<b>百度统计</b>呈现跨设备、跨访客的全站流量分析。
     </div>
 
     <div class="stat-grid">
@@ -711,7 +845,7 @@
     <div class="dash-grid">
       <div class="panel"><h3>访客地域分布 <span class="sub">基于本机真实访问日志</span></h3>
         ${d.regions.length ? d.regions.map(r => `<div class="bar-row"><div class="bl"><span>${esc(r.name)}</span><span>${r.pct}% · ${r.value}次</span></div><div class="bar"><i style="width:${(r.value / maxRegion * 100).toFixed(1)}%"></i></div></div>`).join("")
-          : emptyPanel("暂无地域数据", "当前访客 IP 归属地查询成功后在此显示；若需统计所有访客的地域分布，请接入百度统计 / 51LA。")}
+          : emptyPanel("暂无地域数据", "当前访客 IP 归属地查询成功后在此显示；跨访客的全网地域分布请登录百度统计后台查看。")}
       </div>
       <div class="panel"><h3>设备与浏览器 <span class="sub">真实读取 UA</span></h3>
         <button class="btn sm ghost" id="ipRetry" style="margin-bottom:12px">🔄 重新查询当前 IP 归属地</button>
@@ -771,15 +905,15 @@
     const feats = [
       { e: "🛒", t: "商品展示与检索", d: "六大品类、18 个商品，真实商品图、评分、销量、库存、标签；支持关键词搜索、分类筛选、销量/价格/评分排序。", u: ["首页轮播与秒杀", "分类/搜索/排序", "商品详情与评价"] },
       { e: "🧺", t: "购物车与下单", d: "数量增减、勾选结算、删除、满减与优惠券、运费计算、收货地址、模拟支付、生成订单。", u: ["购物车本地持久化", "优惠券/满59免邮", "模拟下单流程"] },
-      { e: "📦", t: "订单与收藏", d: "订单状态流转（待发货→确认收货→已完成）、再次购买；商品收藏、最近浏览记录。", u: ["我的订单", "收藏夹", "浏览历史"] },
-      { e: "👤", t: "用户体系（模拟）", d: "注册、登录、退出，表单校验；登录态与购物车、订单、地址均保存在浏览器本地。", u: ["注册/登录校验", "一键体验账号", "localStorage 存储"] },
-      { e: "📊", t: "站长数据分析（真实采集）", d: "LX-Tracker 记录本机真实 PV/UV、点击/CTR、热区、停留、设备、来源与实时日志；当前访客 IP 与归属地由免费接口实时查询，无数据时显示空态，不使用模拟数字；预留百度统计/51LA 接入。", u: ["真实点击/热区/停留", "当前 IP 归属地查询", "来源 UTM 追踪与趋势"] },
+      { e: "📦", t: "订单与收藏", d: "订单状态流转（待发货→确认收货→已完成，可取消订单）、按状态筛选、再次购买；商品收藏、最近浏览记录。", u: ["订单状态筛选/取消", "确认收货/再次购买", "收藏夹与浏览历史"] },
+      { e: "👤", t: "用户体系（纯前端本地账号）", d: "注册账号保存在本机并校验手机号唯一与密码，登录/退出/切换账号，个人中心含订单概览与收货地址管理；未登录可游客下单并引导登录，另设一键体验账号。", u: ["注册/登录/密码校验", "个人中心与地址簿", "游客下单与登录回跳"] },
+      { e: "📊", t: "站长数据分析（真实采集 + 百度统计）", d: "LX-Tracker 记录本机真实 PV/UV、点击/CTR、热区、停留、设备、来源与实时日志；当前访客 IP 与归属地由免费接口实时查询，无数据显示空态、不使用模拟数字；已接入百度统计，统计页可一键进入百度后台查看全网流量。", u: ["真实点击/热区/停留", "当前 IP 归属地查询", "百度统计全网分析"] },
       { e: "📱", t: "响应式与交互", d: "适配电脑、平板、手机；轮播、倒计时、Toast、弹窗、选项卡、空状态等完整反馈。", u: ["移动端适配", "动效与反馈", "真实超市视觉"] }
     ];
     return `
     <section class="feat-hero">
       <h1>📋 “邻里优选”功能一览</h1>
-      <p>本页供指导老师快速了解网站已实现的功能与技术方案。项目为虚拟本地线上超市：无真实运营、无真实支付、不部署数据库，使用免费静态托管与免费二级域名；站长统计全部为真实采集数据（本机访问行为 + 免费接口实时查询当前 IP 归属地），并可接入百度统计 / 51LA 获取全网访客数据。</p>
+      <p>本页供指导老师快速了解网站已实现的功能与技术方案。项目为虚拟本地线上超市：无真实运营、无真实支付、不部署数据库，使用免费静态托管与免费二级域名；站长统计全部为真实采集数据（本机访问行为 + 免费接口实时查询当前 IP 归属地），并已接入百度统计获取全网访客数据，统计页可一键进入百度统计后台。</p>
       <div class="badges"><span>HTML5 + CSS3 + 原生 JS</span><span>localStorage 模拟数据库</span><span>GitHub Pages 免费托管</span><span>LX-Tracker 站长统计</span><span>响应式 / 多页面跳转</span></div>
       <a class="btn" href="features-overview.pdf" target="_blank" download="邻里优选-功能一览.pdf" style="background:#fff;color:var(--green-d);margin-top:16px;font-weight:700">⬇ 下载功能一览 PDF（供老师查阅）</a>
     </section>
@@ -808,9 +942,9 @@
           <tr><td>商品中心</td><td>分类、关键词搜索、多维排序、商品详情、评价、相关推荐</td><td>category.html / detail.html</td><td class="status-ok">✔ 已完成</td></tr>
           <tr><td>购物车</td><td>增减/删除/勾选、金额与运费、优惠券、本地持久化</td><td>cart.html + store.js</td><td class="status-ok">✔ 已完成</td></tr>
           <tr><td>交易模拟</td><td>收货地址、结算、模拟支付、生成订单、确认收货、再次购买</td><td>checkout.html / orders.html</td><td class="status-ok">✔ 已完成</td></tr>
-          <tr><td>用户中心</td><td>注册、登录、退出、表单校验、收藏、浏览历史</td><td>login/register/favorites.html</td><td class="status-ok">✔ 已完成</td></tr>
+          <tr><td>用户中心</td><td>本地账号注册/登录/密码校验/退出切换、个人中心、收货地址管理、收藏、浏览历史</td><td>login/register/favorites.html</td><td class="status-ok">✔ 已完成</td></tr>
           <tr><td>互动</td><td>意见留言、关于我们、联系我们</td><td>contact.html / about.html</td><td class="status-ok">✔ 已完成</td></tr>
-          <tr><td>站长统计</td><td>真实 PV/UV、当前公网 IP 与归属地、来源、设备、点击热区、停留、实时日志、7日趋势（无样本显示空态）</td><td>stats.html + tracker.js（真实采集 + ipapi/ipwho 实时查询，可接百度统计/51LA）</td><td class="status-ok">✔ 已完成</td></tr>
+          <tr><td>站长统计</td><td>真实 PV/UV、当前公网 IP 与归属地、来源、设备、点击热区、停留、实时日志、7日趋势（无样本显示空态）；已接入百度统计后台</td><td>stats.html + tracker.js（真实采集 + 免费 IP 接口 + 百度统计 hm.js）</td><td class="status-ok">✔ 已完成</td></tr>
           <tr><td>推广分析</td><td>UTM 推广链接渠道追踪、真实来源占比；微信/地推/搜索等推广策略分析（报告第3章）</td><td>站长看板 + 报告第3章</td><td class="status-ok">✔ 已完成</td></tr>
           <tr><td>部署上线</td><td>GitHub 仓库 + GitHub Pages 免费二级域名</td><td>GitHub Pages</td><td class="status-ok">✔ 已完成</td></tr>
           <tr><td>数据库/真实支付</td><td>—</td><td>按任务要求不部署数据库、不接真实支付，以本地存储模拟</td><td>— 按要求省略</td></tr>
@@ -823,7 +957,7 @@
       <div class="arch">
         <div class="node"><div class="e">🖥️</div><b>前端展示层</b><span>HTML5 / CSS3 / 原生 JS</span></div>
         <div class="node"><div class="e">💾</div><b>数据模拟层</b><span>data.js + localStorage</span></div>
-        <div class="node"><div class="e">📈</div><b>统计分析层</b><span>LX-Tracker / 可接百度统计</span></div>
+        <div class="node"><div class="e">📈</div><b>统计分析层</b><span>LX-Tracker + 百度统计</span></div>
         <div class="node"><div class="e">☁️</div><b>托管部署层</b><span>GitHub Pages 免费域名</span></div>
       </div>
       <div class="code-block">supermaret/
@@ -842,33 +976,33 @@
     ├── style.css     全局样式（响应式）
     ├── data.js       商品/轮播/优惠券等静态数据
     ├── store.js      购物车/订单/收藏/用户本地状态
-    ├── tracker.js    站长真实统计模块（IP查询，可接百度统计/51LA）
+    ├── tracker.js    站长真实统计模块（IP查询，已接入百度统计，51LA预留）
     └── images/       真实商品与横幅图片</div>
     </div>
 
     <div class="feat-table-wrap">
       <h2>三、站长统计工具说明（重点）</h2>
       <p style="color:#4b5563;line-height:2">本项目在<b>无后端、无数据库</b>的条件下，使用自研前端模块 <b>LX-Tracker</b> 做<b>真实数据采集</b>，看板不包含任何模拟数字：本机访问的 PV/UV、商品与按钮点击、曝光、停留、设备、来源（referrer/UTM）、页面浏览与实时日志均如实记录；当前访客的公网 IP、归属地与运营商通过免费接口 <b>ipip.net / ipwho.is / ip.sb</b>（国内优先，含太平洋网络 JSONP 兜底）由浏览器实时查询（仅查询当前访客，不经过本网站服务器）。没有真实样本的维度（如其他访客的地域分布、全网来源占比、历史趋势、热力图）一律显示空状态，不编造数据。</p>
-      <p style="color:#4b5563;line-height:2">若部署到正式域名并需要<b>所有访客</b>的真实 IP 地域、来源、热力图与实时访客，推荐接入国内免费站长工具：</p>
+      <p style="color:#4b5563;line-height:2">为获得<b>所有访客</b>的真实 IP 地域、来源、热力图与实时访客等跨设备汇总数据，本站已接入国内免费站长工具 <b>百度统计</b>（后台：tongji.baidu.com），各页面自动加载其官方统计脚本；在“站长统计”页可一键进入百度统计后台。51LA 作为备选，配置位已预留。</p>
       <table class="data-table" style="margin-top:10px">
-        <thead><tr><th>工具</th><th>特点</th><th>接入方式</th></tr></thead>
+        <thead><tr><th>工具</th><th>特点</th><th>本站状态 / 接入方式</th></tr></thead>
         <tbody>
-          <tr><td><b>百度统计</b><br>tongji.baidu.com</td><td>国内免费、支持 IP 地域/来源/热力图/实时访客，适合课程报告</td><td>添加网站→复制 hm.js 站点 ID→填入 tracker.js 的 <code>baiduId</code></td></tr>
-          <tr><td><b>51LA</b><br>www.51.la</td><td>免费、界面友好，含来源、地域、热图与自定义事件</td><td>创建站点→复制 ID→填入 <code>laId</code></td></tr>
+          <tr><td><b>百度统计</b><br>tongji.baidu.com</td><td>国内免费、支持 IP 地域/来源/热力图/实时访客，适合课程报告</td><td class="status-ok">✔ 已接入，站点 ID <code>44dc2f91465dbeb0c11f856291cb07aa</code></td></tr>
+          <tr><td><b>51LA</b><br>www.51.la</td><td>免费、界面友好，含来源、地域、热图与自定义事件</td><td>备选预留：创建站点后把 ID 填入 tracker.js 的 <code>laId</code></td></tr>
         </tbody>
       </table>
       <div class="code-block" style="margin-top:14px">// assets/tracker.js
 window.LX_TRACKER_CONFIG = {
-  baiduId: "你的百度统计ID",   // hm.js? 后面那段
-  laId: "",                    // 51LA 站点 ID
+  baiduId: "44dc2f91465dbeb0c11f856291cb07aa", // 已填入百度统计站点 ID
+  laId: "",                                     // 51LA 站点 ID（可选）
   siteName: "邻里优选"
 };</div>
     </div>
 
     <div class="feat-table-wrap">
       <h2>四、演示账号与快速体验路径</h2>
-      <p style="color:#4b5563;line-height:2">🔑 无需真实注册：登录页点击“<b>一键体验演示账号</b>”，或输入任意账号密码。<br>
-      🛒 推荐路径：首页 → 分类/搜索 → 商品详情 → 加入购物车 → 购物车勾选/用券 → 结算（填地址）→ 提交订单 → 我的订单确认收货 → 站长统计查看看板。<br>
+      <p style="color:#4b5563;line-height:2">🔑 账号说明：可在“注册”页创建本机账号（手机号+密码，保存在浏览器）；已注册账号登录需校验密码。演示时也可直接点“<b>一键体验演示账号</b>”，或在登录页输入任意未注册账号后选择“先用体验账号进入”，无需真实手机号。<br>
+      🛒 推荐路径：首页 → 分类/搜索 → 商品详情 → 加入购物车 → 购物车勾选/用券 → 结算（填地址）→ 提交订单 → 我的订单确认收货/取消订单 → 站长统计查看看板与百度统计后台。<br>
       🌐 在线访问：GitHub Pages 地址（开启后）<code>https://zhaosongyan-hub121.github.io/supermarket/</code>；源码仓库 <code>https://github.com/zhaosongyan-hub121/supermarket</code>。</p>
     </div>`;
   }
@@ -876,6 +1010,25 @@ window.LX_TRACKER_CONFIG = {
   /* ============================================================
    * 启动：渲染当前页 + 统计
    * ============================================================ */
+  let impObserver = null;
+  /* 列表商品卡真实曝光：卡片进入视口约 45% 时记录一次，每次重渲染重新观察，节点级去重 */
+  function bindImpressions() {
+    if (!("IntersectionObserver" in window) || !window.LXTracker) return;
+    if (impObserver) impObserver.disconnect();
+    const cards = $$(".goods-card");
+    if (!cards.length) return;
+    impObserver = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        const idEl = en.target.querySelector("[data-id]");
+        const id = idEl ? Number(idEl.dataset.id) : NaN;
+        if (id) LXTracker.productImpression(id);
+        impObserver.unobserve(en.target);
+      });
+    }, { threshold: 0.45 });
+    cards.forEach(c => impObserver.observe(c));
+  }
+
   function render(keepScroll) {
     const map = {
       home: pageHome, category: pageCategory, detail: pageDetail, cart: pageCart,
@@ -887,6 +1040,7 @@ window.LX_TRACKER_CONFIG = {
     renderShell(fn());
     const bindMap = { home: bindHome, detail: bindDetail, cart: bindCart, checkout: bindCheckout, login: bindLogin, register: bindRegister, contact: bindContact, stats: bindStats };
     if (bindMap[PAGE]) bindMap[PAGE]();
+    bindImpressions();
     if (!keepScroll) window.scrollTo(0, 0);
   }
   window.LXRender = render;
